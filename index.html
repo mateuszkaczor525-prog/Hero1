@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Pro RPG — Rozszerzona</title>
+<style>
+  :root{
+    --bg:#071021; --panel:#0e1724; --accent:#ffcc33; --muted:#9fb0c8;
+    --card:#0b1622; --good:#7be495; --bad:#ff7b7b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;background:linear-gradient(180deg,var(--bg),#02101a);color:#e6f0ff}
+  .wrap{max-width:1100px;margin:12px auto;padding:12px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  h1{font-size:18px;margin:0}
+  .top-right{display:flex;gap:8px;align-items:center}
+  .panel{background:rgba(255,255,255,0.02);padding:8px 12px;border-radius:10px}
+  button{background:var(--accent);border:none;padding:8px 10px;border-radius:8px;font-weight:700;color:#061028;cursor:pointer}
+  .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.05);color:var(--accent)}
+  .layout{display:grid;grid-template-columns:1fr 360px;gap:12px;margin-top:12px}
+  @media(max-width:920px){.layout{grid-template-columns:1fr}.side{order:2}}
+  .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(0,0,0,0.06));padding:12px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.6)}
+  .row{display:flex;gap:8px;align-items:center}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+  .stat{background:var(--card);padding:8px;border-radius:8px}
+  .big{font-size:20px;font-weight:800}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .log{height:140px;overflow:auto;background:#04121a;padding:8px;border-radius:8px;color:var(--muted);font-size:13px}
+  .shop-list,.inv-list,.missions-list,.trainings-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .item{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;justify-content:space-between}
+  .item .left{display:flex;gap:8px;align-items:center}
+  .svg-icon{width:48px;height:48px;border-radius:6px;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center}
+  .hpbar, .expbar{height:12px;background:rgba(255,255,255,0.06);border-radius:6px;overflow:hidden}
+  .hpfill{height:100%;background:linear-gradient(90deg,#ff6b6b,#ff3b3b);width:0}
+  .expfill{height:100%;background:linear-gradient(90deg,#3b82f6,#60a5fa);width:0}
+  .center{display:flex;align-items:center;justify-content:center;flex-direction:column}
+  footer{margin-top:12px;color:var(--muted);font-size:12px;text-align:center}
+  .small{padding:6px 8px;font-size:13px;border-radius:6px}
+  .slot{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .slot img{width:56px;height:56px}
+  .mission-timer{font-weight:700;color:var(--accent)}
+  .muted{color:var(--muted)}
+  .buy-stat{display:flex;gap:6px;align-items:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Pro RPG — Rozszerzona (treningi, skalowanie, zakup statystyk)</h1>
+    <div class="top-right">
+      <div class="panel">Energia: <strong id="energy">0</strong>/<span id="maxEnergy">0</span></div>
+      <div class="panel">Złoto: <strong id="gold">0</strong></div>
+      <div class="panel">Poziom: <strong id="lvl">1</strong></div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <main>
+      <div class="card">
+        <div style="display:flex;gap:12px;align-items:center">
+          <div style="width:100px;height:100px;background:#051423;border-radius:12px;display:flex;align-items:center;justify-content:center">
+            <img id="heroImg" src="" alt="hero" width="84" height="84">
+          </div>
+          <div style="flex:1">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <div style="font-weight:900;font-size:20px" id="nameDisplay">Bohater</div>
+                <div style="color:var(--muted);font-size:13px" id="titleDisplay">Początkujący</div>
+              </div>
+              <div>
+                <button id="saveBtn" class="small btn-ghost">Zapisz</button>
+                <button id="resetBtn" class="small btn-ghost">Reset</button>
+              </div>
+            </div>
+
+            <div style="margin-top:10px">
+              <div class="hpbar"><div id="hpFill" class="hpfill" style="width:40%"></div></div>
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:6px">
+                <div>HP: <span id="hp">0</span>/<span id="maxHp">0</span></div>
+                <div>EXP: <span id="exp">0</span>/<span id="expToLvl">0</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats" id="statsArea"></div>
+
+        <div style="margin-top:10px" class="controls">
+          <input id="nameInput" type="text" placeholder="Wpisz imię..." />
+          <button id="nameSaveBtn" class="small">Ustaw imię</button>
+          <button id="restBtn" class="small">Odpocznij (+energia)</button>
+        </div>
+
+        <div style="margin-top:12px" class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>Aktywne misje</strong>
+            <button id="startMissionBtn" class="small btn-ghost">Nowa misja</button>
+          </div>
+          <div class="missions-list" id="activeMissions"></div>
+          <div style="margin-top:8px"><strong>Dostępne misje</strong></div>
+          <div class="missions-list" id="missionsAvailable"></div>
+        </div>
+
+        <div style="margin-top:12px" class="card">
+          <strong>Aktywne treningi (kredyty: <span id="trainCredits">0</span>)</strong>
+          <div class="trainings-list" id="activeTrainings"></div>
+          <div style="margin-top:8px"><strong>Dostępne treningi</strong></div>
+          <div class="trainings-list" id="trainCatalog"></div>
+        </div>
+
+        <div style="margin-top:12px" class="card">
+          <strong>Log</strong>
+          <div class="log" id="log"></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="side">
+      <div class="card">
+        <strong>Sklep / Kup statystyki</strong>
+        <div style="margin-top:8px" id="shopList"></div>
+        <div style="margin-top:10px" class="card">
+          <strong>Kup punkty statystyk</strong>
+          <div style="margin-top:8px" class="muted">Koszt rośnie po każdym zakupie</div>
+          <div style="margin-top:8px" id="statBuyArea"></div>
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="card">
+        <strong>Ekwipunek</strong>
+        <div style="display:flex;gap:12px;margin-top:10px">
+          <div class="slot">
+            <div>Broń</div>
+            <img id="slotWeapon" src="" alt="weapon">
+            <div><button id="unequipWeapon" class="small btn-ghost">Zdejmij</button></div>
+          </div>
+          <div class="slot">
+            <div>Zbroja</div>
+            <img id="slotArmor" src="" alt="armor">
+            <div><button id="unequipArmor" class="small btn-ghost">Zdejmij</button></div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px"><strong>Inwentarz</strong>
+          <div class="inv-list" id="invList"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer>Autor: ChatGPT — rozszerzone demo</footer>
+</div>
+
+<script>
+/* ---------- images as data-URIs (simple SVG) ---------- */
+function svgData(svg){ return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg); }
+const IMAGES = {
+  hero: svgData(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect rx="8" width="64" height="64" fill="#082435"/><circle cx="32" cy="20" r="10" fill="#ffd166"/><rect x="14" y="34" width="36" height="18" rx="6" fill="#ffdf9e"/></svg>`),
+  goblin: svgData(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width="64" height="64" rx="8" fill="#08301e"/><circle cx="32" cy="22" r="10" fill="#78e08f"/><rect x="14" y="34" width="36" height="18" rx="6" fill="#3aa76b"/></svg>`),
+  dragon: svgData(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width="64" height="64" rx="8" fill="#081226"/><circle cx="32" cy="24" r="12" fill="#ff8c42"/><path d="M20 44 Q32 58 44 44" stroke="#ffb27a" stroke-width="4" fill="none"/></svg>`),
+  sword: svgData(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width="64" height="64" rx="8" fill="#061426"/><path d="M20 44 L44 20" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/><rect x="18" y="44" width="28" height="6" rx="3" fill="#bbb"/></svg>`),
+  armor: svgData(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width="64" height="64" rx="8" fill="#061426"/><path d="M16 18 Q32 6 48 18 L48 44 Q32 54 16 44 Z" fill="#9eb4ff" stroke="#6b8de0"/></svg>`),
+  potion: svgData(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width="64" height="64" rx="8" fill="#041226"/><ellipse cx="32" cy="38" rx="12" ry="10" fill="#ff6b6b"/><rect x="26" y="14" width="12" height="14" rx="3" fill="#b6d4ff"/></svg>`)
+};
+
+/* ---------- default data ---------- */
+const defaultPlayer = {
+  name: 'Bohater',
+  lvl:1, exp:0, expToLvl:50,
+  gold:120,
+  str:6, dex:5, intel:4,
+  energy:20, maxEnergy:20,
+  hp:60, maxHp:60,
+  weapon:null, armor:null,
+  inventory:[],
+  statBuyCounts: {str:0,dex:0,int:0} // track purchases to increase price
+};
+
+const shopCatalog = [
+  {id:'sword_1', name:'Drewniany miecz', cost:40, type:'weapon', img:IMAGES.sword, str:2, desc:'+2 Siły'},
+  {id:'sword_2', name:'Żelazny miecz', cost:120, type:'weapon', img:IMAGES.sword, str:6, desc:'+6 Siły'},
+  {id:'armor_1', name:'Skórzana zbroja', cost:90, type:'armor', img:IMAGES.armor, hp:18, desc:'+18 HP'},
+  {id:'potion_1', name:'Mikstura', cost:30, type:'consumable', img:IMAGES.potion, hp:25, desc:'+25 HP (jednorazowa)'}
+];
+
+const missionsCatalog = [
+  // durationMin, energy cost, baseGoldMin, baseGoldMax, baseExp
+  {id:'m1', title:'Patrol przygódników', durationMin:1, energy:3, goldMin:20, goldMax:40, exp:18, img:IMAGES.goblin},
+  {id:'m2', title:'Wyprawa do lasu', durationMin:5, energy:6, goldMin:60, goldMax:110, exp:70, img:IMAGES.goblin},
+  {id:'m3', title:'Wyprawa do jaskini smoka', durationMin:15, energy:12, goldMin:200, goldMax:360, exp:260, img:IMAGES.dragon}
+];
+
+const trainCatalog = [
+  // id, title, durationMin, statAmount
+  {id:'t1', title:'Krótki trening', durationMin:1, statGain:1},
+  {id:'t2', title:'Średni trening', durationMin:5, statGain:3},
+  {id:'t3', title:'Długi trening', durationMin:15, statGain:8}
+];
+
+/* ---------- state ---------- */
+let state = {
+  player: null,
+  missions: [], // {mid, missionId, endsAt, status}
+  trainings: [], // {tid, trainId, stat, endsAt, status}
+  trainCredits: 3,
+  lastTrainCreditTick: Date.now()
+};
+
+/* ---------- persistence ---------- */
+function loadState(){
+  try{
+    const raw = localStorage.getItem('proRPG_v2');
+    if(raw){
+      state = JSON.parse(raw);
+      state.player = Object.assign({}, defaultPlayer, state.player || {});
+      // ensure legacy fields
+      state.player.statBuyCounts = state.player.statBuyCounts || {str:0,dex:0,int:0};
+      return;
+    }
+  }catch(e){}
+  state.player = JSON.parse(JSON.stringify(defaultPlayer));
+  state.missions = []; state.trainings = [];
+  state.trainCredits = 3; state.lastTrainCreditTick = Date.now();
+  saveState();
+}
+function saveState(){ localStorage.setItem('proRPG_v2', JSON.stringify(state)); }
+
+/* ---------- UI helpers ---------- */
+const el = id => document.getElementById(id);
+function appendLog(msg){ const t = new Date().toLocaleTimeString(); el('log').innerHTML = `<div>[${t}] ${msg}</div>` + el('log').innerHTML; }
+
+/* ---------- UI rendering ---------- */
+function updateUI(){
+  const p = state.player;
+  el('gold').textContent = p.gold;
+  el('lvl').textContent = p.lvl;
+  el('energy').textContent = Math.floor(p.energy);
+  el('maxEnergy').textContent = p.maxEnergy;
+  el('nameDisplay').textContent = p.name;
+  el('titleDisplay').textContent = `Lvl ${p.lvl} awanturnik`;
+  el('hp').textContent = Math.max(0, Math.floor(p.hp));
+  el('maxHp').textContent = p.maxHp;
+  el('exp').textContent = p.exp; el('expToLvl').textContent = p.expToLvl;
+
+  const hpPct = Math.max(0, Math.min(100, (p.hp/p.maxHp)*100));
+  const expPct = Math.max(0, Math.min(100, (p.exp/p.expToLvl)*100));
+  el('hpFill').style.width = hpPct + '%';
+  el('expFill')?.style && (el('expFill').style.width = expPct + '%');
+
+  // stats area
+  const statsArea = el('statsArea'); statsArea.innerHTML = '';
+  const stats = [
+    {k:'Siła', v:p.str, key:'str'},
+    {k:'Zręczność', v:p.dex, key:'dex'},
+    {k:'Inteligencja', v:p.intel, key:'intel'},
+    {k:'HP (max)', v: p.maxHp, key:'maxHp'}
+  ];
+  stats.forEach(s=>{
+    const d = document.createElement('div'); d.className='stat';
+    d.innerHTML = `<div style="color:var(--muted);font-size:12px">${s.k}</div><div class="big">${s.v}</div>`;
+    statsArea.appendChild(d);
+  });
+
+  // hero image & slots
+  el('heroImg').src = IMAGES.hero;
+  el('slotWeapon').src = state.player.weapon ? state.player.weapon.img : '';
+  el('slotArmor').src = state.player.armor ? state.player.armor.img : '';
+  // shop & inventory & missions & trainings
+  renderShop();
+  renderInventory();
+  renderAvailableMissions();
+  renderActiveMissions();
+  renderTrainCatalog();
+  renderActiveTrainings();
+  renderStatBuyArea();
+  el('trainCredits').textContent = state.trainCredits;
+  saveState();
+}
+
+/* ---------- Shop & inventory ---------- */
+function renderShop(){
+  const shop = el('shopList'); shop.innerHTML = '';
+  shopCatalog.forEach(it=>{
+    const node = document.createElement('div'); node.className='item';
+    node.innerHTML = `<div class="left"><div class="svg-icon"><img src="${it.img}" width="36"></div>
+      <div style="margin-left:8px"><strong>${it.name}</strong><div style="font-size:12px;color:var(--muted)">${it.desc}</div></div></div>
+      <div style="min-width:140px;text-align:right"><div style="font-weight:800">${it.cost} ✦</div>
+      <div style="margin-top:6px"><button class="small" data-id="${it.id}">Kup</button></div></div>`;
+    shop.appendChild(node);
+  });
+}
+el('shopList').addEventListener('click',(ev)=>{
+  const btn = ev.target.closest('button'); if(!btn) return;
+  const id = btn.dataset.id; const item = shopCatalog.find(x=>x.id===id);
+  if(!item) return;
+  if(state.player.gold < item.cost){ appendLog('Nie stać Cię na ' + item.name); return; }
+  state.player.gold -= item.cost;
+  state.player.inventory.push(item);
+  appendLog('Kupiono: ' + item.name);
+  updateUI();
+});
+
+function renderInventory(){
+  const inv = el('invList'); inv.innerHTML = '';
+  state.player.inventory.forEach((it, idx)=>{
+    const div = document.createElement('div'); div.className='item';
+    div.innerHTML = `<div class="left"><div class="svg-icon"><img src="${it.img}" width="36"></div>
+      <div style="margin-left:8px"><strong>${it.name}</strong><div style="font-size:12px;color:var(--muted)">${it.desc}</div></div></div>
+      <div style="min-width:140px;text-align:right">
+        <button class="small" data-idx="${idx}" data-act="equip">Załóż</button>
+        <button class="small btn-ghost" data-idx="${idx}" data-act="sell">Sprzedaj</button>
+      </div>`;
+    inv.appendChild(div);
+  });
+}
+el('invList').addEventListener('click',(ev)=>{
+  const btn = ev.target.closest('button'); if(!btn) return;
+  const idx = Number(btn.dataset.idx); const act = btn.dataset.act; const item = state.player.inventory[idx];
+  if(!item) return;
+  if(act==='equip'){
+    if(item.type==='weapon'){ equipItem('weapon', item, idx); }
+    else if(item.type==='armor'){ equipItem('armor', item, idx); }
+    else if(item.type==='consumable'){ consumeItem(idx); }
+  } else if(act==='sell'){
+    state.player.gold += Math.floor(item.cost*0.6);
+    state.player.inventory.splice(idx,1);
+    appendLog('Przedmiot sprzedany: ' + item.name);
+    updateUI();
+  }
+});
+
+function equipItem(slot, item, idx){
+  if(slot==='weapon'){
+    if(state.player.weapon) state.player.inventory.push(state.player.weapon);
+    state.player.weapon = item;
+  } else if(slot==='armor'){
+    if(state.player.armor) state.player.inventory.push(state.player.armor);
+    state.player.armor = item;
+  }
+  state.player.inventory.splice(idx,1);
+  appendLog(`Założono ${item.name}`);
+  recalcDerived(); updateUI();
+}
+function unequip(slot){
+  if(slot==='weapon' && state.player.weapon){ state.player.inventory.push(state.player.weapon); appendLog('Zdejmujesz ' + state.player.weapon.name); state.player.weapon = null; recalcDerived(); updateUI(); }
+  if(slot==='armor' && state.player.armor){ state.player.inventory.push(state.player.armor); appendLog('Zdejmujesz ' + state.player.armor.name); state.player.armor = null; recalcDerived(); updateUI(); }
+}
+el('unequipWeapon').addEventListener('click', ()=>unequip('weapon'));
+el('unequipArmor').addEventListener('click', ()=>unequip('armor'));
+
+function consumeItem(idx){
+  const it = state.player.inventory[idx];
+  if(!it) return;
+  if(it.type==='consumable'){
+    state.player.hp = Math.min(state.player.maxHp, state.player.hp + (it.hp||0));
+    appendLog('Użyto ' + it.name + '. HP +'+ (it.hp||0));
+    state.player.inventory.splice(idx,1);
+    updateUI();
+  }
+}
+
+/* ---------- Missions (scaling rewards) ---------- */
+function renderAvailableMissions(){
+  const wrap = el('missionsAvailable'); wrap.innerHTML = '';
+  missionsCatalog.forEach(m=>{
+    const node = document.createElement('div'); node.className='item';
+    node.innerHTML = `<div class="left"><div class="svg-icon"><img src="${m.img}" width="36"></div>
+      <div style="margin-left:8px"><strong>${m.title}</strong><div style="font-size:12px;color:var(--muted)">Czas: ${m.durationMin} min • Energia: ${m.energy}</div></div></div>
+      <div style="min-width:140px;text-align:right"><div style="font-weight:800">${m.goldMin}–${m.goldMax} ✦</div>
+      <div style="margin-top:6px"><button class="small" data-id="${m.id}">Rozpocznij</button></div></div>`;
+    wrap.appendChild(node);
+  });
+}
+el('missionsAvailable').addEventListener('click',(ev)=>{
+  const btn = ev.target.closest('button'); if(!btn) return;
+  const id = btn.dataset.id; const m = missionsCatalog.find(x=>x.id===id);
+  if(!m) return;
+  if(state.player.energy < m.energy){ appendLog('Za mało energii na misję.'); return; }
+  // compute scaled rewards depending on player level
+  const levelFactor = 1 + (state.player.lvl - 1) * 0.12; // 12% per level
+  const goldMin = Math.floor(m.goldMin * levelFactor);
+  const goldMax = Math.floor(m.goldMax * levelFactor);
+  const exp = Math.floor(m.exp * levelFactor);
+  // start mission
+  state.player.energy -= m.energy;
+  const endsAt = Date.now() + m.durationMin * 60 * 1000;
+  state.missions.push({mid: 'mid_'+Date.now(), missionId: m.id, endsAt, status:'running', reward:{goldMin,goldMax,exp}});
+  appendLog('Rozpoczęto misję: ' + m.title);
+  updateUI();
+});
+
+function renderActiveMissions(){
+  const wrap = el('activeMissions'); wrap.innerHTML = '';
+  if(state.missions.length===0){ wrap.innerHTML = '<div class="muted">Brak aktywnych misji</div>'; return; }
+  state.missions.forEach(ms=>{
+    const m = missionsCatalog.find(x=>x.id===ms.missionId);
+    const remainMs = Math.max(0, ms.endsAt - Date.now());
+    const done = (ms.status==='done' || (remainMs===0 && ms.status==='running'));
+    const div = document.createElement('div'); div.className='item';
+    div.innerHTML = `<div class="left"><div class="svg-icon"><img src="${m.img}" width="36"></div>
+      <div style="margin-left:8px"><strong>${m.title}</strong><div style="font-size:12px;color:var(--muted)">Koniec: <span class="mission-timer" data-ends="${ms.endsAt}">${formatRemaining(remainMs)}</span></div></div></div>
+      <div style="min-width:140px;text-align:right">
+        ${done?'<div style="font-weight:800">Zakończona</div><div style="margin-top:6px"><button class="small" data-mid="'+ms.mid+'" data-act="claim">Odbierz</button></div>':
+        '<div style="font-weight:700;color:var(--muted)">W toku</div>'}
+      </div>`;
+    wrap.appendChild(div);
+  });
+}
+
+el('activeMissions').addEventListener('click',(ev)=>{
+  const btn = ev.target.closest('button'); if(!btn) return;
+  const mid = btn.dataset.mid; const act = btn.dataset.act;
+  if(act==='claim'){ claimMission(mid); }
+});
+
+function claimMission(mid){
+  const idx = state.missions.findIndex(m=>m.mid===mid);
+  if(idx===-1) return;
+  const ms = state.missions[idx];
+  const rew = ms.reward || {goldMin:10,goldMax:20,exp:10};
+  const gold = rew.goldMin + Math.floor(Math.random() * (rew.goldMax - rew.goldMin +1));
+  const exp = rew.exp;
+  state.player.gold += gold; state.player.exp += exp;
+  appendLog(`Odebrano nagrodę z misji: +${gold} złota, +${exp} EXP`);
+  state.missions.splice(idx,1);
+  checkLevel(); updateUI();
+}
+
+/* ---------- Trainings (real-time, free, limited credits) ---------- */
+function renderTrainCatalog(){
+  const wrap = el('trainCatalog'); wrap.innerHTML = '';
+  trainCatalog.forEach(t=>{
+    const node = document.createElement('div'); node.className='item';
+    node.innerHTML = `<div class="left"><div style="width:48px;height:48px;border-radius:6px;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center">${t.title.split(' ')[0]}</div>
+      <div style="margin-left:8px"><strong>${t.title}</strong><div style="font-size:12px;color:var(--muted)">Czas: ${t.durationMin} min • Zysk: +${t.statGain} pkt</div></div></div>
+      <div style="min-width:140px;text-align:right"><div style="margin-top:6px"><button class="small" data-id="${t.id}">Rozpocznij</button></div></div>`;
+    wrap.appendChild(node);
+  });
+}
+el('trainCatalog').addEventListener('click',(ev)=>{
+  const btn = ev.target.closest('button'); if(!btn) return;
+  const id = btn.dataset.id; const t = trainCatalog.find(x=>x.id===id);
+  if(!t) return;
+  if(state.trainCredits <= 0){ appendLog('Brak kredytów treningowych. Poczekaj na odnowienie.'); return; }
+  // ask which stat to train
+  const stat = prompt('Którą statystykę trenować? (str/dex/int)')?.trim().toLowerCase();
+  if(!['str','dex','int'].includes(stat)){ appendLog('Trening anulowany (nieprawidłowa statystyka).'); return; }
+  state.trainCredits -= 1;
+  const endsAt = Date.now() + t.durationMin * 60 * 1000;
+  state.trainings.push({tid:'tid_'+Date.now(), trainId: t.id, stat, endsAt, status:'running', gain:t.statGain});
+  appendLog(`Rozpoczęto trening: ${t.title} -> ${stat.toUpperCase()}`);
+  updateUI();
+});
+
+function renderActiveTrainings(){
+  const wrap = el('activeTrainings'); wrap.innerHTML = '';
+  if(state.trainings.length===0){ wrap.innerHTML = '<div class="muted">Brak aktywnych treningów</div>'; return; }
+  state.trainings.forEach(tr=>{
+    const t = trainCatalog.find(x=>x.id===tr.trainId);
+    const rem = Math.max(0, tr.endsAt - Date.now());
+    const done = (tr.status==='done' || (rem===0 && tr.status==='running'));
+    const div = document.createElement('div'); div.className='item';
+    div.innerHTML = `<div class="left"><div class="svg-icon">${t.title[0]}</div>
+      <div style="margin-left:8px"><strong>${t.title}</strong><div style="font-size:12px;color:var(--muted)">Stat: ${tr.stat.toUpperCase()} • Koniec: <span class="mission-timer" data-ends="${tr.endsAt}">${formatRemaining(rem)}</span></div></div></div>
+      <div style="min-width:140px;text-align:right">
+        ${done?'<div style="font-weight:800">Zakończono</div><div style="margin-top:6px"><button class="small" data-tid="'+tr.tid+'" data-act="claim">Odbierz</button></div>':
+        '<div style="font-weight:700;color:var(--muted)">W toku</div>'}
+      </div>`;
+    wrap.appendChild(div);
+  });
+}
+el('activeTrainings').addEventListener('click',(ev)=>{
+  const btn = ev.target.closest('button'); if(!btn) return;
+  const tid = btn.dataset.tid; const act = btn.dataset.act;
+  if(act==='claim') claimTraining(tid);
+});
+
+function claimTraining(tid){
+  const idx = state.trainings.findIndex(t=>t.tid===tid);
+  if(idx===-1) return;
+  const tr = state.trainings[idx];
+  state.player[tr.stat] += tr.gain;
+  appendLog(`Trening zakończony: +${tr.gain} ${tr.stat.toUpperCase()}`);
+  state.trainings.splice(idx,1);
+  updateUI();
+}
+
+/* ---------- Stat purchases (cost increases) ---------- */
+function renderStatBuyArea(){
+  const wrap = el('statBuyArea'); wrap.innerHTML = '';
+  const stats = ['str','dex','intel'];
+  const baseCosts = {str:80,dex:70,intel:60};
+  stats.forEach(s=>{
+    const count = state.player.statBuyCounts[s] || 0;
+    const cost = Math.ceil(baseCosts[s] * Math.pow(1.5, count));
+    const label = s==='str'?'Siła':s==='dex'?'Zręczność':'Inteligencja';
+    const div = document.createElement('div'); div.className='item';
+    div.innerHTML = `<div class="left"><div style="width:48px;height:48px;border-radius:6px;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center">${label[0]}</div>
+      <div style="margin-left:8px"><strong>+1 ${label}</strong><div style="font-size:12px;color:var(--muted)">Kupiono: ${count}</div></div></div>
+      <div style="min-width:140px;text-align:right"><div style="font-weight:800">${cost} ✦</div>
+      <div style="margin-top:6px"><button class="small" data-stat="${s}" data-cost="${cost}">Kup</button></div></div>`;
+    wrap.appendChild(div);
+  });
+}
+el('statBuyArea').addEventListener('click',(ev)=>{
+  const btn = ev.target.closest('button'); if(!btn) return;
+  const stat = btn.dataset.stat; const cost = Number(btn.dataset.cost);
+  if(!stat) return;
+  if(state.player.gold < cost){ appendLog('Nie stać Cię na zakup statystyki.'); return; }
+  state.player.gold -= cost;
+  state.player[stat] += 1;
+  state.player.statBuyCounts[stat] = (state.player.statBuyCounts[stat]||0) + 1;
+  appendLog(`Kupiono +1 ${stat.toUpperCase()} (koszt ${cost})`);
+  updateUI();
+});
+
+/* ---------- Leveling & derived stats ---------- */
+function checkLevel(){
+  while(state.player.exp >= state.player.expToLvl){
+    state.player.exp -= state.player.expToLvl;
+    state.player.lvl++;
+    state.player.expToLvl = Math.floor(state.player.expToLvl * 1.25 + 10);
+    state.player.maxHp += 8;
+    state.player.hp = state.player.maxHp;
+    appendLog('Awans! Nowy poziom: ' + state.player.lvl);
+  }
+}
+function recalcDerived(){
+  const p = state.player;
+  let extraStr = p.weapon ? (p.weapon.str||0) : 0;
+  let extraHp = p.armor ? (p.armor.hp||0) : 0;
+  p.maxHp = Math.max(10, 60 + (p.lvl-1)*8 + extraHp);
+  p.hp = Math.min(p.maxHp, p.hp);
+  p.str = Math.max(1, 6 + (p.lvl-1) + extraStr);
+}
+
+/* ---------- Timers: energy regen, mission/training countdown, train credits refill ---------- */
+const ENERGY_REGEN_MS = 2 * 60 * 1000; // 1 energy per 2 minutes
+const TRAIN_CREDIT_REGEN_MS = 30 * 60 * 1000; // 1 credit per 30 minutes
+let lastEnergyTick = Date.now();
+function tick(){
+  const now = Date.now();
+  // energy regen
+  const p = state.player;
+  if(p.energy < p.maxEnergy){
+    const diff = now - lastEnergyTick;
+    const gained = Math.floor(diff / ENERGY_REGEN_MS);
+    if(gained > 0){
+      p.energy = Math.min(p.maxEnergy, p.energy + gained);
+      lastEnergyTick += gained * ENERGY_REGEN_MS;
+      saveState();
+      updateUI();
+    }
+  } else lastEnergyTick = now;
+
+  // train credits regen
+  if(state.trainCredits < 5){ // cap credits to 5
+    const diff2 = now - state.lastTrainCreditTick;
+    const gained2 = Math.floor(diff2 / TRAIN_CREDIT_REGEN_MS);
+    if(gained2 > 0){
+      state.trainCredits = Math.min(5, state.trainCredits + gained2);
+      state.lastTrainCreditTick += gained2 * TRAIN_CREDIT_REGEN_MS;
+      saveState();
+      updateUI();
+    }
+  } else {
+    state.lastTrainCreditTick = now;
+  }
+
+  // update mission / training timers
+  document.querySelectorAll('.mission-timer').forEach(span=>{
+    const ends = Number(span.dataset.ends);
+    const rem = Math.max(0, ends - Date.now());
+    span.textContent = formatRemaining(rem);
+  });
+
+  // mark finished missions and trainings
+  state.missions.forEach(m=>{ if(m.status==='running' && Date.now() >= m.endsAt) m.status='done'; });
+  state.trainings.forEach(t=>{ if(t.status==='running' && Date.now() >= t.endsAt) t.status='done'; });
+
+  requestAnimationFrame(tick);
+}
+function formatRemaining(ms){
+  if(ms<=0) return '00:00';
+  const s = Math.floor(ms/1000);
+  const m = Math.floor(s/60); const sec = s%60;
+  return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+}
+
+/* ---------- Controls & initialization ---------- */
+el('nameSaveBtn').addEventListener('click', ()=>{
+  const v = el('nameInput').value.trim();
+  if(v){ state.player.name = v; appendLog('Ustawiono imię: ' + v); updateUI(); el('nameInput').value=''; }
+});
+el('restBtn').addEventListener('click', ()=>{
+  const p = state.player; const gain = Math.min(p.maxEnergy - p.energy, 5);
+  if(gain<=0){ appendLog('Masz pełną energię.'); return; }
+  p.energy += gain; appendLog('Odpoczynek: +'+gain+' energii.'); updateUI();
+});
+el('saveBtn').addEventListener('click', ()=>{ saveState(); appendLog('Stan zapisany.'); });
+el('resetBtn').addEventListener('click', ()=>{
+  if(confirm('Zresetować postać i wszystkie dane?')){
+    state.player = JSON.parse(JSON.stringify(defaultPlayer));
+    state.missions = []; state.trainings = []; state.trainCredits = 3; state.lastTrainCreditTick = Date.now();
+    lastEnergyTick = Date.now();
+    recalcDerived(); appendLog('Dane zresetowane.'); updateUI();
+  }
+});
+el('startMissionBtn').addEventListener('click', ()=>{ window.scrollTo({top:0,behavior:'smooth'}); appendLog('Wybierz misję poniżej.'); });
+
+/* Active missions/training claim handlers */
+el('activeMissions').addEventListener('click',(ev)=>{
+  const btn = ev.target.closest('button'); if(!btn) return;
+  const mid = btn.dataset.mid; const act = btn.dataset.act;
+  if(act==='claim') claimMission(mid);
+});
+el('activeTrainings').addEventListener('click',(ev)=>{
+  const btn = ev.target.closest('button'); if(!btn) return;
+  const tid = btn.dataset.tid; const act = btn.dataset.act;
+  if(act==='claim') claimTraining(tid);
+});
+
+/* claim mission function already defined earlier but ensure exists in scope */
+function claimMission(mid){
+  const idx = state.missions.findIndex(m=>m.mid===mid); if(idx===-1) return;
+  const ms = state.missions[idx];
+  const rew = ms.reward || {goldMin:10,goldMax:20,exp:10};
+  const gold = rew.goldMin + Math.floor(Math.random() * (rew.goldMax - rew.goldMin +1));
+  const exp = rew.exp;
+  state.player.gold += gold; state.player.exp += exp;
+  appendLog(`Odebrano nagrodę z misji: +${gold} złota, +${exp} EXP`);
+  state.missions.splice(idx,1);
+  checkLevel(); updateUI();
+}
+function claimTraining(tid){
+  const idx = state.trainings.findIndex(t=>t.tid===tid); if(idx===-1) return;
+  const tr = state.trainings[idx];
+  state.player[tr.stat] += tr.gain;
+  appendLog(`Trening zakończony: +${tr.gain} ${tr.stat.toUpperCase()}`);
+  state.trainings.splice(idx,1);
+  updateUI();
+}
+
+/* ---------- initial load & start tick ---------- */
+function init(){
+  loadState();
+  recalcDerived(); updateUI();
+  lastEnergyTick = Date.now();
+  requestAnimationFrame(tick);
+  appendLog('Gra załadowana. Powodzenia!');
+}
+init();
+
+/* Expose for console debugging */
+window._state = state;
+window._save = saveState;
+</script>
+</body>
+</html>
